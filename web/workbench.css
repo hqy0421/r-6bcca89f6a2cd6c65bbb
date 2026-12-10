@@ -1,0 +1,70 @@
+* { box-sizing: border-box; }
+:root {
+  color-scheme: light;
+  font-family: "Source Sans 3", "Microsoft YaHei", sans-serif;
+  color: #1f3332;
+  background: #f3f4ec;
+}
+body { margin: 0; }
+header {
+  background: #163f3b;
+  color: white;
+  padding: 16px max(4vw, calc((100vw - 1420px) / 2));
+  display: flex;
+  gap: 18px;
+  align-items: center;
+}
+.brand { font: 700 1.55rem Georgia, serif; }
+.mono, pre, textarea { font-family: "IBM Plex Mono", Consolas, monospace; }
+main { width: min(1420px, 93%); margin: 26px auto 60px; }
+h1 { font: 600 clamp(1.7rem, 3vw, 2.4rem) Georgia, "Microsoft YaHei", serif; }
+h2 { font-size: 1.25rem; }
+h3 { font-size: 1rem; }
+p { line-height: 1.6; }
+section, main > details {
+  padding: 18px;
+  background: #fffef9;
+  border: 1px solid #c7d1c9;
+  border-radius: 5px;
+  margin-bottom: 16px;
+  min-width: 0;
+}
+.controls, .coordinates { display: flex; align-items: end; gap: 12px; flex-wrap: wrap; }
+label { display: grid; gap: 4px; font-size: .84rem; }
+button, input, select {
+  border: 1px solid #9eafa4;
+  border-radius: 4px;
+  color: inherit;
+  font: inherit;
+  background: white;
+  padding: 7px 10px;
+}
+button, summary { cursor: pointer; }
+button:hover { background: #e7f0e9; }
+button:disabled { opacity: .55; cursor: wait; }
+.primary { background: #21574b; color: white; }
+.primary:hover { background: #153e36; }
+.columns { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; }
+textarea {
+  background: #152b2a;
+  color: #dfeee0;
+  width: 100%;
+  height: 23rem;
+  padding: 12px;
+  line-height: 1.55;
+  resize: vertical;
+  border-radius: 4px;
+}
+.coordinates { margin-top: 14px; }
+.coordinates input { width: 5.5rem; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #f1f4ee; padding: 8px; }
+.current { color: #075646; font-weight: bold; }
+table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: .86rem; }
+td, th { padding: 7px 5px; text-align: left; border-bottom: 1px solid #d0dbd3; overflow-wrap: anywhere; }
+summary { padding: 7px 0; }
+#status[data-error="yes"] { color: #963e23; }
+@media(max-width: 850px) {
+  .columns { grid-template-columns: minmax(0, 1fr); }
+  main { width: 96%; }
+  section { padding: 12px; }
+}

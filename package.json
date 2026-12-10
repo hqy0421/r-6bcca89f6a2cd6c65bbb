@@ -1,0 +1,16 @@
+{
+  "name": "map-atlas",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.14"
+  },
+  "scripts": {
+    "build": "node cli/main.mjs build",
+    "start": "node cli/main.mjs serve",
+    "test": "node --test tests/core.test.mjs tests/workflow.test.mjs tests/publication.test.mjs",
+    "test:browser": "node tests/browser.mjs",
+    "atlas": "node cli/main.mjs"
+  }
+}

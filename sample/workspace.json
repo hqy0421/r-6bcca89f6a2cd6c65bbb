@@ -1,0 +1,151 @@
+{
+  "label": "地貌校样 · 交接工作台",
+  "file": "survey.js",
+  "sourceFiles": [
+    "survey/east.js",
+    "survey/west.js",
+    "ledger/close.js"
+  ],
+  "regions": [
+    {
+      "id": "east",
+      "title": "东区读数",
+      "owner": "terrain",
+      "source": "survey/east.js",
+      "start": {
+        "line": 0,
+        "column": 0
+      },
+      "end": {
+        "line": 4,
+        "column": 2
+      }
+    },
+    {
+      "id": "west",
+      "title": "西区读数",
+      "owner": "hydro",
+      "source": "survey/west.js",
+      "start": {
+        "line": 0,
+        "column": 0
+      },
+      "end": {
+        "line": 4,
+        "column": 2
+      }
+    },
+    {
+      "id": "seal",
+      "title": "收尾复核",
+      "owner": "registry",
+      "source": "ledger/close.js",
+      "start": {
+        "line": 0,
+        "column": 0
+      },
+      "end": {
+        "line": 3,
+        "column": 2
+      }
+    }
+  ],
+  "sites": [
+    {
+      "label": "east-check",
+      "region": "east"
+    },
+    {
+      "label": "west-check",
+      "region": "west"
+    },
+    {
+      "label": "close-check",
+      "region": "seal"
+    }
+  ],
+  "steps": [
+    {
+      "id": "header",
+      "kind": "literal",
+      "text": "'use strict';\n"
+    },
+    {
+      "id": "east-copy",
+      "kind": "copy",
+      "source": "survey/east.js",
+      "end": {
+        "line": 4,
+        "column": 2
+      }
+    },
+    {
+      "id": "west-copy",
+      "kind": "copy",
+      "source": "survey/west.js",
+      "end": {
+        "line": 4,
+        "column": 2
+      }
+    },
+    {
+      "id": "margin",
+      "kind": "literal",
+      "text": "\n/* station separation */\n"
+    },
+    {
+      "id": "seal-copy",
+      "kind": "copy",
+      "source": "ledger/close.js",
+      "end": {
+        "line": 3,
+        "column": 2
+      }
+    },
+    {
+      "id": "next-line",
+      "kind": "literal",
+      "text": "\n"
+    },
+    {
+      "id": "east-repeat",
+      "kind": "copy",
+      "source": "survey/east.js",
+      "end": {
+        "line": 4,
+        "column": 2
+      }
+    },
+    {
+      "id": "launch",
+      "kind": "literal",
+      "text": "\nglobalThis.mapAtlasRun = function () {\n  return [atlasEast(), atlasWest(), atlasClose()];\n};\n"
+    }
+  ],
+  "windows": [
+    {
+      "id": "transect",
+      "title": "东西连测",
+      "first": "east-copy",
+      "last": "west-copy"
+    },
+    {
+      "id": "cross-margin",
+      "title": "跨站边界",
+      "first": "west-copy",
+      "last": "seal-copy"
+    },
+    {
+      "id": "east-repeat",
+      "title": "东区重印",
+      "first": "east-repeat",
+      "last": "east-repeat"
+    },
+    {
+      "id": "seal",
+      "title": "收尾复核",
+      "first": "seal-copy",
+      "last": "seal-copy"
+    }
+  ]
+}
