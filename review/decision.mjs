@@ -15,21 +15,29 @@ export function readSelection(workspace, raw) {
   };
 }
 
-function witnessesByRegion(run) {
-  const byRegion = new Map();
+export function copyKey(region, copy) {
+  return region + '#' + copy;
+}
+
+function witnessesByCopy(run, occurrences) {
+  const byCopy = new Map();
   if (!run) {
-    return byRegion;
+    return byCopy;
   }
   for (const event of run.events) {
     if (event.reason || !event.primary?.region) {
       continue;
     }
-    const region = event.primary.region;
-    const events = byRegion.get(region) || [];
+    const found = occurrences.locateCopy(event.primary.region, event.primary.position);
+    if (!found) {
+      continue;
+    }
+    const key = copyKey(event.primary.region, found.index);
+    const events = byCopy.get(key) || [];
     events.push(event.id);
-    byRegion.set(region, events);
+    byCopy.set(key, events);
   }
-  return byRegion;
+  return byCopy;
 }
 
 function gapIssues(parts) {
@@ -64,25 +72,49 @@ export function assess(workspace, selection, run) {
     throw new Error('capture and selection belong to different builds');
   }
   const coverage = workspace.trace.inspect(bounds.start, bounds.end);
-  const witnesses = witnessesByRegion(run);
+  const witnesses = witnessesByCopy(run, workspace.occurrences);
   const issues = gapIssues(coverage.parts);
+  const copies = new Map();
+  for (const part of coverage.parts) {
+    if (part.reason || !part.region) {
+      continue;
+    }
+    const found = workspace.occurrences.locateCopy(part.region, part.start);
+    const copy = found ? found.index : -1;
+    const key = copyKey(part.region, copy);
+    const entry = copies.get(key) || {
+      region: part.region,
+      copy,
+      generatedStart: part.start,
+      generatedEnd: part.end,
+      units: 0,
+    };
+    entry.units += part.length;
+    entry.generatedEnd = part.end;
+    copies.set(key, entry);
+  }
   const assignments = [];
-  for (const [region, units] of Object.entries(coverage.regions)) {
-    const definition = workspace.regions.require(region);
-    const evidence = witnesses.get(region) || [];
+  for (const entry of copies.values()) {
+    const definition = workspace.regions.require(entry.region);
+    const key = copyKey(entry.region, entry.copy);
+    const evidence = (witnesses.get(key) || []).slice();
     assignments.push({
-      region,
+      region: entry.region,
       owner: definition.owner,
       source: definition.source,
-      units,
-      evidence: evidence.slice(),
+      copy: entry.copy,
+      generatedStart: entry.generatedStart,
+      generatedEnd: entry.generatedEnd,
+      units: entry.units,
+      evidence,
     });
     if (!evidence.length) {
       issues.push({
         type: 'diagnostic',
         reason: 'missing-witness',
-        region,
+        region: definition.id,
         owner: definition.owner,
+        copy: entry.copy,
       });
     }
   }

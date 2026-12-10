@@ -39,27 +39,46 @@ function makePacket(workspace, decision, run) {
     if (emitted !== source.text) {
       throw new Error('receipt text cannot be explained by its origin');
     }
+    const located = workspace.occurrences.locateCopy(span.region, span.generatedStart);
+    if (!located) {
+      throw new Error('receipt span cannot be matched to a registered copy');
+    }
     return {
       ...source,
       region: span.region,
+      copy: located.index,
       generatedStart: span.generatedStart,
       generatedEnd: span.generatedEnd,
     };
   });
   const ids = new Set(decision.assignments.flatMap(item => item.evidence));
-  const witnesses = run.events.filter(event => ids.has(event.id)).map(event => ({
-    id: event.id,
-    label: event.label,
-    region: event.primary.region,
-    generated: event.primary.position,
-    original: event.primary.original,
+  const witnesses = run.events.filter(event => ids.has(event.id)).map(event => {
+    const located = workspace.occurrences.locateCopy(event.primary.region, event.primary.position);
+    return {
+      id: event.id,
+      label: event.label,
+      region: event.primary.region,
+      copy: located ? located.index : -1,
+      generated: event.primary.position,
+      original: event.primary.original,
+    };
+  });
+  const assignments = decision.assignments.map(item => ({
+    region: item.region,
+    owner: item.owner,
+    source: item.source,
+    copy: item.copy,
+    generatedStart: item.generatedStart,
+    generatedEnd: item.generatedEnd,
+    units: item.units,
+    evidence: item.evidence.slice(),
   }));
   return {
     build: workspace.id,
     file: workspace.manifest.file,
     run: run.id,
     selection: decision.selection,
-    assignments: decision.assignments,
+    assignments,
     excerpts,
     witnesses,
   };

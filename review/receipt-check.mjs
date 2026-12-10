@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { digest, list } from '../origin/catalog.mjs';
 import { point } from '../origin/text.mjs';
-import { readSelection } from './decision.mjs';
+import { copyKey, readSelection } from './decision.mjs';
 
 function addIssue(issues, code, detail) {
   issues.push({ code, detail });
@@ -36,7 +36,14 @@ function checkExcerpts(workspace, packet, bounds, issues) {
         break;
       }
     }
-    totals.set(excerpt.region, (totals.get(excerpt.region) || 0) + generated.length);
+    const located = workspace.occurrences.locateCopy(excerpt.region, excerpt.generatedStart);
+    if (!located || located.copy.from > generated.from || located.copy.until < generated.until) {
+      addIssue(issues, 'receipt-copy-missing', excerpt.generatedStart);
+    } else if (excerpt.copy !== located.index) {
+      addIssue(issues, 'receipt-copy-mismatch', excerpt.generatedStart);
+    }
+    const key = copyKey(excerpt.region, excerpt.copy);
+    totals.set(key, (totals.get(key) || 0) + generated.length);
   }
   if (cursor !== limit || !declared.length) {
     addIssue(issues, 'receipt-incomplete', grid.position(cursor));
@@ -57,38 +64,64 @@ function verifyWitnesses(workspace, packet, issues) {
         || !isDeepStrictEqual(location.originalStart, item.original)) {
       addIssue(issues, 'receipt-witness-mismatch', item.id);
     }
-    seen.set(item.id, item);
+    const located = location.reason
+      ? null
+      : workspace.occurrences.locateCopy(item.region, item.generated);
+    if (!located) {
+      addIssue(issues, 'receipt-witness-copy-missing', item.id);
+    } else if (item.copy !== located.index) {
+      addIssue(issues, 'receipt-witness-copy-mismatch', item.id);
+    }
+    seen.set(item.id, {
+      ...item,
+      copy: located ? located.index : item.copy,
+    });
   }
   return seen;
 }
 
 function checkAssignments(workspace, packet, totals, witnesses, issues) {
-  const regions = new Set();
+  const keys = new Set();
   const used = new Set();
   for (const assignment of list(packet.assignments, 'receipt assignments')) {
-    if (regions.has(assignment.region)) {
-      addIssue(issues, 'receipt-region-repeated', assignment.region);
+    const key = copyKey(assignment.region, assignment.copy);
+    if (keys.has(key)) {
+      addIssue(issues, 'receipt-region-repeated', key);
     }
-    regions.add(assignment.region);
+    keys.add(key);
     const region = workspace.regions.require(assignment.region);
     if (region.owner !== assignment.owner || region.source !== assignment.source
-        || assignment.units !== totals.get(assignment.region)) {
-      addIssue(issues, 'receipt-assignment-mismatch', assignment.region);
+        || assignment.units !== totals.get(key)) {
+      addIssue(issues, 'receipt-assignment-mismatch', key);
+    }
+    const copies = workspace.occurrences.list(assignment.region);
+    const copy = copies[assignment.copy];
+    if (!copy) {
+      addIssue(issues, 'receipt-assignment-copy-missing', key);
+    } else {
+      const grid = workspace.trace.grid;
+      const from = grid.offset(assignment.generatedStart);
+      const until = grid.offset(assignment.generatedEnd);
+      if (from < copy.from || until > copy.until) {
+        addIssue(issues, 'receipt-assignment-copy-mismatch', key);
+      }
     }
     const ids = list(assignment.evidence, 'assignment witness ids');
     if (!ids.length) {
-      addIssue(issues, 'receipt-witness-missing', assignment.region);
+      addIssue(issues, 'receipt-witness-missing', key);
     }
     for (const id of ids) {
-      if (used.has(id) || witnesses.get(id)?.region !== assignment.region) {
+      const witness = witnesses.get(id);
+      if (used.has(id) || !witness || witness.region !== assignment.region
+          || witness.copy !== assignment.copy) {
         addIssue(issues, 'receipt-invalid-witness-use', id);
       }
       used.add(id);
     }
   }
-  for (const region of totals.keys()) {
-    if (!regions.has(region)) {
-      addIssue(issues, 'receipt-region-missing', region);
+  for (const key of totals.keys()) {
+    if (!keys.has(key)) {
+      addIssue(issues, 'receipt-region-missing', key);
     }
   }
   for (const id of witnesses.keys()) {

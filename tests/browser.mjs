@@ -188,7 +188,7 @@ async function probe(devtools, workspace, server, downloads) {
   await click(devtools, '#issue');
   const beforeCapture = await status(devtools, '签发被搁置');
   const waiting = await inspect(devtools, '#inspection');
-  assert.match(waiting, /缺少责任区现场/);
+  assert.match(waiting, /缺少该副本现场/);
 
   await click(devtools, '#capture');
   const captureStatus = await status(devtools, '已收录 3 条现场记录');
@@ -203,6 +203,19 @@ async function probe(devtools, workspace, server, downloads) {
   const resources = await timings(devtools, workspace);
 
   await click(devtools, '#issue');
+  const wrongCopy = await status(devtools, '签发被搁置');
+  const wrongCopyView = await inspect(devtools, '#inspection');
+  assert.match(wrongCopyView, /缺少该副本现场/);
+  const blockedRows = await devtools.evaluate('Array.from(document.querySelectorAll("#inspection table tbody tr"))'
+    + '.map(row => Array.from(row.cells).map(cell => cell.textContent))');
+  const eastCopyRow = blockedRows.find(row => row[0] === 'east' && row[1] === '副本 1');
+  assert.ok(eastCopyRow, 'the first east copy is listed separately');
+  assert.equal(eastCopyRow.at(-1), '待采集');
+
+  await devtools.evaluate('(() => { const windows = document.querySelector("#windows"); '
+    + 'windows.value = "east-repeat"; windows.dispatchEvent(new Event("change")); })();');
+  await status(devtools, '本选区可以签发。');
+  await click(devtools, '#issue');
   await status(devtools, '已领取当前票号');
   await click(devtools, '#packet button');
   const names = await until(async () => {
@@ -213,8 +226,9 @@ async function probe(devtools, workspace, server, downloads) {
   const receiptPath = path.join(downloads, names[0]);
   const receipt = JSON.parse(await readFile(receiptPath, 'utf8'));
   assert.equal(receipt.run, 'r1');
-  assert.equal(receipt.excerpts.length, 2);
-  assert.deepEqual(receipt.assignments.map(item => item.region), ['east', 'west']);
+  assert.equal(receipt.excerpts.length, 1);
+  assert.deepEqual(receipt.assignments.map(item => [item.region, item.copy]), [['east', 1]]);
+  assert.deepEqual(receipt.witnesses.map(item => [item.region, item.copy]), [['east', 1]]);
   assert.equal(checkReceipt(workspace, receipt).valid, true);
   const cli = await runCommand(process.execPath, [
     'cli/main.mjs', 'check-receipt', '--receipt', receiptPath, '--json',
@@ -223,8 +237,8 @@ async function probe(devtools, workspace, server, downloads) {
   assert.equal(offlineVerification.valid, true);
   assert.equal(offlineVerification.receipt, receipt.id);
 
-  await devtools.evaluate('const windows = document.querySelector("#windows"); '
-    + 'windows.value = "cross-margin"; windows.dispatchEvent(new Event("change"));');
+  await devtools.evaluate('(() => { const windows = document.querySelector("#windows"); '
+    + 'windows.value = "cross-margin"; windows.dispatchEvent(new Event("change")); })();');
   await status(devtools, '交接待核对');
   await click(devtools, '#issue');
   const crossMargin = await status(devtools, '签发被搁置');
@@ -238,16 +252,16 @@ async function probe(devtools, workspace, server, downloads) {
   assert.equal(ticketCount, 1);
 
   return {
-    scenarios: { beforeCapture, captureStatus, crossMargin, ticketCount, crossMarginUnmappedUnits },
+    scenarios: { beforeCapture, captureStatus, wrongCopy, crossMargin, ticketCount, crossMarginUnmappedUnits },
     capturedSites,
     resources,
     offlineVerification,
     receipt: {
       id: receipt.id,
-      window: 'transect',
+      window: 'east-repeat',
       owners: receipt.assignments.map(item => item.owner),
-      excerpts: receipt.excerpts.map(({ source, generatedStart, generatedEnd, start, end }) =>
-        ({ source, generatedStart, generatedEnd, start, end })),
+      excerpts: receipt.excerpts.map(({ source, generatedStart, generatedEnd, start, end, copy }) =>
+        ({ source, generatedStart, generatedEnd, start, end, copy })),
       witnesses: receipt.witnesses,
     },
   };

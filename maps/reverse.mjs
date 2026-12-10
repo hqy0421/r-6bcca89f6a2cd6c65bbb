@@ -63,6 +63,16 @@ export class RegionOccurrences {
     return this.byId.get(region) || [];
   }
 
+  locateCopy(region, position) {
+    const copies = this.list(region);
+    const offset = this.trace.grid.offset(position);
+    const index = copies.findIndex(copy => copy.from <= offset && offset < copy.until);
+    if (index < 0) {
+      return null;
+    }
+    return { index, copy: copies[index] };
+  }
+
   overview() {
     this.collect();
     return this.trace.regions.describe().map(region => {

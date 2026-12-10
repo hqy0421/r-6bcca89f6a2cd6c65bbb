@@ -43,6 +43,15 @@ export function readings(workspace, events, resourceName = resource) {
 
 export function fullReadings(workspace, resourceName = resource) {
   const events = [
+    event(workspace, 'east-copy', 'east-check', resourceName, 4),
+    event(workspace, 'west-copy', 'west-check', resourceName, 5),
+    event(workspace, 'seal-copy', 'close-check', resourceName, 6),
+  ];
+  return readings(workspace, events, resourceName);
+}
+
+export function repeatedReadings(workspace, resourceName = resource) {
+  const events = [
     event(workspace, 'east-repeat', 'east-check', resourceName, 4),
     event(workspace, 'west-copy', 'west-check', resourceName, 5),
     event(workspace, 'seal-copy', 'close-check', resourceName, 6),

@@ -57,8 +57,12 @@ const reasons = {
   'no-bundle-frame': '无本脚本栈帧',
   'site-region': '现场与登记区不符',
   'unknown-site': '未登记现场',
-  'missing-witness': '缺少责任区现场',
+  'missing-witness': '缺少该副本现场',
 };
+
+function copyLabel(item) {
+  return item.copy === undefined || item.copy === null ? '—' : '副本 ' + (item.copy + 1);
+}
 
 function reason(code) {
   return reasons[code] ?? code;
@@ -98,15 +102,17 @@ export function paintInspection(target, result) {
   const summary = node('p', '已确认 ' + inspection.verified + ' / ' + inspection.units + ' 个 UTF-16 单元');
   const regionRows = decision.assignments.map(item => [
     item.region,
+    copyLabel(item),
     item.owner,
     item.units,
     item.evidence.join(', ') || '待采集',
   ]);
-  const children = [heading, summary, table(['责任区', '维护组', '覆盖长度', '现场'], regionRows)];
+  const children = [heading, summary, table(['责任区', '副本', '维护组', '覆盖长度', '现场'], regionRows)];
   if (decision.issues.length) {
     children.push(table(['待处理', '范围'], decision.issues.map(issue => [
       reason(issue.reason),
-      issue.region ?? extent(issue.start, issue.end),
+      issue.region ? issue.region + (issue.copy === undefined ? '' : ' · 副本 ' + (issue.copy + 1))
+        : extent(issue.start, issue.end),
     ])));
   }
   const details = node('details');
@@ -191,10 +197,17 @@ export function paintPacket(target, packet) {
   const summary = node('p', packet.witnesses.length + ' 条现场证据 · ' + packet.excerpts.length + ' 个源码摘录');
   const items = packet.excerpts.map(item => {
     const group = node('details');
-    group.append(node('summary', item.source + ' · ' + extent(item.start, item.end)));
+    group.append(node('summary', item.source + ' · ' + item.region + ' · 副本 ' + (item.copy + 1)
+      + ' · ' + extent(item.start, item.end)));
     group.append(node('pre', item.text));
     return group;
   });
+  const witnessTable = table(['现场', '责任区', '副本', '生成位置'], packet.witnesses.map(item => [
+    item.label,
+    item.region,
+    item.copy + 1,
+    position(item.generated),
+  ]));
   const save = button('下载交接 JSON', () => {
     const body = new Blob([JSON.stringify(packet, null, 2) + '\n'], { type: 'application/json' });
     const url = URL.createObjectURL(body);
@@ -206,5 +219,5 @@ export function paintPacket(target, packet) {
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
-  target.replaceChildren(title, summary, save, ...items);
+  target.replaceChildren(title, summary, save, ...items, node('h4', '见证与副本对应'), witnessTable);
 }
